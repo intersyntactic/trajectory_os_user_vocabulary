@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+
+- Every name but `root` starts with `is-`: `is-<agency>-loop-<n>`,
+  `is-<agency>-suit-<n>`. Breaking: a name without it, such as
+  `hart-loop-3`, no longer parses.
+- A numbered suit's drivers are named by its number alone, to stay within
+  Linux's 32 characters: `is-<agency>-program-driver-<n>` and
+  `is-<agency>-file-driver-<n>`. Root's are `is-<agency>-program-driver-root`
+  and `is-<agency>-file-driver-root`.
+
 ## 0.4.0
 
 - Every name starts with an agency: `<agency>-loop-<n>`, `<agency>-suit-<n>`.

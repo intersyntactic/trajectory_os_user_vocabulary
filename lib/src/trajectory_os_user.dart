@@ -4,9 +4,9 @@
 // root as both. deck_chief names them in a trajectory's `assigned` entry; the
 // airlock and the drivers read them back.
 
-/// The agency whose stack a box runs, written at the front of every numbered
-/// user's name: lower-case letters and digits, starting with a letter, at
-/// most [maxLength] long.
+/// The agency whose stack a box runs, written after `is-` at the front of
+/// every user's name but root's: lower-case letters and digits, starting with
+/// a letter, at most [maxLength] long.
 ///
 /// It holds no hyphen, so a name splits after its agency one way only, and
 /// its length bound keeps every name built from it within Linux's 32
@@ -18,7 +18,7 @@ final class Agency {
   final String name;
 
   /// The longest agency: the longest name built from one,
-  /// `<agency>-program-driver-suit-999`, is 24 characters more, and Linux
+  /// `is-<agency>-program-driver-root`, is 23 characters more, and Linux
   /// caps a user's name at 32.
   static const maxLength = 8;
 
@@ -44,7 +44,7 @@ sealed class LoopUser {
   /// The OS user's name.
   String get name;
 
-  /// [s] as a loop user: `<agency>-loop-<n>`, or `root`; null for anything
+  /// [s] as a loop user: `is-<agency>-loop-<n>`, or `root`; null for anything
   /// else.
   static LoopUser? parse(String s) =>
       OneUser.parse(s) ?? NumberedLoopUser.parse(s);
@@ -57,11 +57,11 @@ sealed class Suit {
   /// The OS user's name.
   String get name;
 
-  /// [s] as a suit: `<agency>-suit-<n>`, or `root`; null for anything else.
+  /// [s] as a suit: `is-<agency>-suit-<n>`, or `root`; null for anything else.
   static Suit? parse(String s) => OneUser.parse(s) ?? NumberedSuit.parse(s);
 }
 
-/// The loop user `<agency>-loop-<n>`, one per running loop. It holds no
+/// The loop user `is-<agency>-loop-<n>`, one per running loop. It holds no
 /// sign-in and owns no files.
 final class NumberedLoopUser extends _Numbered implements LoopUser {
   NumberedLoopUser._(super.agency, super.n);
@@ -71,17 +71,17 @@ final class NumberedLoopUser extends _Numbered implements LoopUser {
   static NumberedLoopUser? of(Agency agency, int n) =>
       _Numbered._inRange(n) ? NumberedLoopUser._(agency, n) : null;
 
-  /// [s] as a numbered loop user; null unless it is `<agency>-loop-<n>`.
+  /// [s] as a numbered loop user; null unless it is `is-<agency>-loop-<n>`.
   static NumberedLoopUser? parse(String s) => switch (_numbered(_loop, s)) {
     (:final agency, :final n)? => NumberedLoopUser._(agency, n),
     null => null,
   };
 
   @override
-  String get name => '${agency.name}-$_loop-$n';
+  String get name => '$_prefix${agency.name}-$_loop-$n';
 }
 
-/// The suit `<agency>-suit-<n>`. Only a numbered suit is wiped between
+/// The suit `is-<agency>-suit-<n>`. Only a numbered suit is wiped between
 /// trajectories: its processes killed and its home emptied.
 final class NumberedSuit extends _Numbered implements Suit {
   NumberedSuit._(super.agency, super.n);
@@ -91,14 +91,14 @@ final class NumberedSuit extends _Numbered implements Suit {
   static NumberedSuit? of(Agency agency, int n) =>
       _Numbered._inRange(n) ? NumberedSuit._(agency, n) : null;
 
-  /// [s] as a numbered suit; null unless it is `<agency>-suit-<n>`.
+  /// [s] as a numbered suit; null unless it is `is-<agency>-suit-<n>`.
   static NumberedSuit? parse(String s) => switch (_numbered(_suit, s)) {
     (:final agency, :final n)? => NumberedSuit._(agency, n),
     null => null,
   };
 
   @override
-  String get name => '${agency.name}-$_suit-$n';
+  String get name => '$_prefix${agency.name}-$_suit-$n';
 }
 
 /// `root`, the one user of a box that one person owns and trusts the agent
@@ -123,8 +123,8 @@ final class OneUser implements LoopUser, Suit {
 }
 
 /// The OS user a suit's program driver runs as:
-/// `<agency>-program-driver-suit-<n>` for a numbered suit, and
-/// `<agency>-program-driver-root` for root.
+/// `is-<agency>-program-driver-<n>` for the numbered suit n, and
+/// `is-<agency>-program-driver-root` for root.
 final class ProgramDriverUser extends _DriverUser {
   const ProgramDriverUser._(super.agency, super.suit);
 
@@ -145,8 +145,8 @@ final class ProgramDriverUser extends _DriverUser {
 }
 
 /// The OS user a suit's file driver runs as, carrying out the file grants
-/// that name the suit: `<agency>-file-driver-suit-<n>` for a numbered suit,
-/// and `<agency>-file-driver-root` for root.
+/// that name the suit: `is-<agency>-file-driver-<n>` for the numbered suit n,
+/// and `is-<agency>-file-driver-root` for root.
 final class FileDriverUser extends _DriverUser {
   const FileDriverUser._(super.agency, super.suit);
 
@@ -180,8 +180,8 @@ sealed class _DriverUser {
 
   /// The OS user's name.
   String get name =>
-      '${agency.name}-$_role-driver-${switch (suit) {
-        NumberedSuit(:final n) => '$_suit-$n',
+      '$_prefix${agency.name}-$_role-driver-${switch (suit) {
+        NumberedSuit(:final n) => '$n',
         OneUser(:final name) => name,
       }}';
 
@@ -206,14 +206,18 @@ const _file = 'file';
 /// null when [s] is no such user.
 ({Agency agency, Suit suit})? _driven(String role, String s) {
   final (agency, rest) = _afterAgency(s) ?? (null, '');
-  if (agency == null || !rest.startsWith('$role-driver-')) return null;
-  final served = rest.substring(role.length + '-driver-'.length);
-  if (served == OneUser.root.name) return (agency: agency, suit: OneUser.root);
-  return switch (_number(_suit, served)) {
+  if (agency == null) return null;
+  if (rest == '$role-driver-${OneUser.root.name}') {
+    return (agency: agency, suit: OneUser.root);
+  }
+  return switch (_number('$role-driver', rest)) {
     final n? => (agency: agency, suit: NumberedSuit._(agency, n)),
     null => null,
   };
 }
+
+/// What every name but root's starts with, before its agency.
+const _prefix = 'is-';
 
 const _loop = 'loop';
 const _suit = 'suit';
@@ -252,12 +256,14 @@ sealed class _Numbered {
 final _digits = RegExp(r'^[1-9][0-9]{0,2}$');
 
 /// [s] split after its agency: the agency and what follows the hyphen; null
-/// unless [s] starts with an agency and a hyphen.
+/// unless [s] starts with [_prefix], an agency and a hyphen.
 (Agency, String)? _afterAgency(String s) {
-  final hyphen = s.indexOf('-');
+  if (!s.startsWith(_prefix)) return null;
+  final afterPrefix = s.substring(_prefix.length);
+  final hyphen = afterPrefix.indexOf('-');
   if (hyphen < 0) return null;
-  return switch (Agency.parse(s.substring(0, hyphen))) {
-    final agency? => (agency, s.substring(hyphen + 1)),
+  return switch (Agency.parse(afterPrefix.substring(0, hyphen))) {
+    final agency? => (agency, afterPrefix.substring(hyphen + 1)),
     null => null,
   };
 }

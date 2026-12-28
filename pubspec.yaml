@@ -3,7 +3,7 @@ description: >-
   The OS users assigned to the programs that make up a trajectory, each
   named for its agency: the loop user, the suit, and the users of the suit's
   drivers.
-version: 0.4.0
+version: 0.5.0
 repository: https://github.com/intersyntactic/trajectory_os_user_vocabulary
 
 environment:
